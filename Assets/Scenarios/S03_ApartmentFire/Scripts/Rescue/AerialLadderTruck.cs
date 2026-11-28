@@ -590,7 +590,6 @@ namespace GameGameplay
             EventBus.ShowMessage("바스켓에 올라탔다. 구조대원이 출입문을 닫았다.");
 
             // 3) 산소마스크
-            Transform ff = firefighter.transform;
             Quaternion ffFront = ff.localRotation;
             ff.localRotation = Quaternion.Euler(0f, -90f, 0f);   // 플레이어 쪽으로 돌아선다
             firefighter.SetPose(FirefighterFigure.Pose.Mask);
