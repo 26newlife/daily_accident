@@ -31,6 +31,10 @@ namespace GameGameplay
         [Range(0f, 0.3f)] public float popShakeAmplitude = 0.2f;
         [Min(0.1f)] public float popShakeSeconds = 1.2f;
         [Range(0f, 1f), Tooltip("연기 유입 시 붉은 비네트 세기")] public float smokeRedFlashAlpha = 0.28f;
+        [Min(0f), Tooltip("'쾅' 직전 이상 징조(모터 신음·조명/층 표시 깜빡임·잔진동)가 시작되는 시간(초). 0 이면 징조 없음")] public float warnLeadSeconds = 1.6f;
+        [Range(0f, 0.1f), Tooltip("징조 구간의 잔진동 세기")] public float warnShakeAmplitude = 0.035f;
+        [Range(0f, 0.3f), Tooltip("급정지 직후 여진(두 번) 세기")] public float aftershockAmplitude = 0.11f;
+        [Min(0.5f), Tooltip("연기가 짙어질수록 기침/붉은 화면 간격이 이 값까지 줄어든다 (시작은 2.6초)")] public float coughIntervalMin = 1.1f;
 
         [Header("시나리오 B — 문 열림 폭발")]
         [Min(0.5f), Tooltip("문 앞 이 반경(m) 안이면 즉사")] public float blastRadius = 2f;

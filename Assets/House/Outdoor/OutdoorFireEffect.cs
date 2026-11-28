@@ -27,7 +27,27 @@ namespace GameGameplay
         /// <summary>0~1: 불이 붙은 뒤 경과에 따른 강도</summary>
         public float Intensity => lit ? Mathf.Clamp01(0.25f + (Time.time - litAt) / rampSeconds) : 0f;
 
-        private void Awake() => SetRates(0f);
+        private void Awake()
+        {
+            FixVelocityModes(smoke);
+            SetRates(0f);
+        }
+
+        /// <summary>
+        /// 속도 곡선(x/y/z)은 모두 같은 모드여야 한다. 예전 빌드가 x 는 "두 상수", y 는 "상수" 로 섞어 저장해서
+        /// 폭발 때 연기가 재생되는 매 프레임 "Particle Velocity curves must all be in the same mode" 오류가 났다. 이미 저장된 씬도 여기서 바로잡는다.
+        /// </summary>
+        private static void FixVelocityModes(ParticleSystem ps)
+        {
+            if (ps == null) return;
+            var v = ps.velocityOverLifetime;
+            if (!v.enabled) return;
+            ParticleSystem.MinMaxCurve x = v.x, y = v.y, z = v.z;
+            if (x.mode == y.mode && y.mode == z.mode) return;
+            v.x = new ParticleSystem.MinMaxCurve(x.constantMin, x.constantMax);
+            v.y = new ParticleSystem.MinMaxCurve(y.constantMin, y.constantMax);
+            v.z = new ParticleSystem.MinMaxCurve(z.constantMin, z.constantMax);
+        }
 
         public void Ignite()
         {

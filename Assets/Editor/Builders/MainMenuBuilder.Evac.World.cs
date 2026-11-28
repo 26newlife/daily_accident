@@ -410,6 +410,8 @@ namespace GameUI.EditorTools
         /// 벽 구조는 같고, 가구 배치·재질·색은 완전히 다르다 (할머니의 집: 좌식 거실, 장롱과 요 이불, 화분 가득한 베란다).
         /// 내부 문/창은 1004호 id 와 겹치지 않도록 u1003_ 접두어를 쓴다. 창은 고정 유리 (장식).
         /// </summary>
+        private const string GrandmaWindowId = "u1003_balcony_window";
+
         private static void BuildUnit1003()
         {
             Transform g = Group("Unit1003", evac.root);
@@ -425,15 +427,15 @@ namespace GameUI.EditorTools
                 foreach (Renderer r in wg.GetComponentsInChildren<Renderer>())
                     if (r.sharedMaterial == Wall()) r.sharedMaterial = wallMat;
             }
+            // 서쪽 벽 너머는 1002호 자리 — 주방 창은 없다(막힌 벽). 대피공간 창만 남긴다
             W("U1003_West", false, -AptW, 0f, BalconyD, WallTExt,
-                Op(OpenKind.FixedGlass, 3.5f, 1.4f, 1.0f, 2.1f, "u1003_window_kitchen"),
                 Op(OpenKind.FixedGlass, 8.2f, 0.8f, 1.1f, 2.1f, "u1003_window_shelter"));
             W("U1003_North", true, AptD, -AptW, 0f, WallTExt,
                 Op(OpenKind.FixedGlass, -1.3f, 1.4f, 0.9f, 2.1f, "u1003_window_bedroom"),
                 Op(OpenKind.FixedGlass, -3.2f, 1.0f, 0.9f, 2.1f, "u1003_window_living"),
                 Op(OpenKind.SlideDoor, -4.5f, 1.3f, 0f, 2.1f, "u1003_door_balcony", "베란다 문 닫기", "베란다 문 열기", inward: -1));
             W("U1003_BalconyNorth", true, BalconyD, -AptW, 0f, WallTExt,
-                Op(OpenKind.FixedGlass, -2.7f, 3.6f, 0.9f, 2.1f, "u1003_balcony_glass"));
+                Op(OpenKind.Window, -2.7f, 3.6f, 0.9f, 2.1f, GrandmaWindowId, "창문 닫기", "창문 열기", inward: -1));   // 가장 바깥(도로 쪽) 베란다 유리창 — 할머니가 가스 냄새 경고를 듣고 열러 가는 창
             W("U1003_Shelter", false, -5.4f, AptD, BalconyD, WallT,
                 Op(OpenKind.Door, 8.2f, 0.9f, 0f, DoorH, "u1003_fire_door_shelter", "방화문 닫기", "방화문 열기", swing: -1, inward: -1, mat: FireDoorMat()));
             W("U1003_BedroomEast", false, -2.6f, 2.4f, AptD, WallT,
@@ -621,14 +623,25 @@ namespace GameUI.EditorTools
             seals.Add(MakeSeal(EvacKeys.SealTop, SealPoint.Side.Top, new Vector3(x, 2.08f, zc), new Vector3(0.03f, 0.08f, 1.0f)));
             evac.seals = seals.ToArray();
 
-            // 구조 사다리 (고가사다리차): 대피공간 창문(동쪽 벽 x=6.6, z=8.2) 밖에서 올라온다
+            // 구조 사다리 (고가사다리차): 대피공간 창문(동쪽 벽 x=6.6, z=8.2) 바깥 지면에 사다리차가 서고, 회전대(지면 + 3.1m)에서 창문(10층, y 0)까지 사다리가 올라온다.
+            // 사다리 기둥(Pivot)만 늘어나는 연출이고, 사다리차(LadderTruck)는 Pivot 밖이라 도착과 함께 그대로 나타난다.
+            float G = EvacTower.GroundY, turntableY = G + 3.1f, railLen = 0f - turntableY;   // 회전대 → 10층 바닥(y 0)
             var ladder = new GameObject("RescueLadder");
             ladder.transform.SetParent(evac.root, false);
             var pivot = new GameObject("Pivot").transform;
             pivot.SetParent(ladder.transform, false);
-            pivot.position = new Vector3(7.7f, -22f, 8.2f);
-            Box(pivot, "Rail", new Vector3(0f, 11f, 0f), new Vector3(0.18f, 22f, 0.9f), Hot("LadderRail2", "DC2626"), false);
-            Box(pivot, "Basket", new Vector3(-0.55f, 21.95f, 0f), new Vector3(1.0f, 0.12f, 1.2f), Metal(), false);
+            pivot.position = new Vector3(7.7f, turntableY, 8.2f);
+            Box(pivot, "Rail", new Vector3(0f, railLen * 0.5f, 0f), new Vector3(0.18f, railLen, 0.9f), Hot("LadderRail2", "DC2626"), false);
+            Box(pivot, "Basket", new Vector3(-0.55f, railLen - 0.05f, 0f), new Vector3(1.0f, 0.12f, 1.2f), Metal(), false);
+
+            // 사다리차: 건물 동쪽 지면, 회전대가 사다리 기둥 바로 아래 (차체는 동쪽으로 길게, 운전석이 +x)
+            var truck = new GameObject("LadderTruck").transform;
+            truck.SetParent(ladder.transform, false);
+            truck.SetPositionAndRotation(new Vector3(7.7f + 3.2f, G, 8.2f), Quaternion.Euler(0f, 90f, 0f));
+            Material truckRed = Hot("LadderTruckRed", "DC2626");
+            Box(truck, "Cab", new Vector3(0f, 1.3f, 4.2f), new Vector3(2.6f, 2.4f, 2.2f), truckRed, false);
+            Box(truck, "Body", new Vector3(0f, 1.4f, 0.4f), new Vector3(2.6f, 2.6f, 5.6f), truckRed, false);
+            Box(truck, "Turntable", new Vector3(0f, 2.9f, -3.2f), new Vector3(1.6f, 0.4f, 1.6f), Metal(), false);
             ladder.SetActive(false);
             evac.rescueLadder = ladder;
             evac.rescueLadderPivot = pivot;

@@ -24,13 +24,16 @@ namespace GameGameplay
         [SerializeField] private AudioSource popAudio;
         [SerializeField] private AudioSource smokeAudio;
         [SerializeField] private AudioSource coughAudio;
+        [SerializeField, Tooltip("고장 징조: 모터 신음 (쾅 직전)")] private AudioSource strainAudio;
+        [SerializeField, Tooltip("급정지 후 케이블 삐걱임")] private AudioSource settleAudio;
+        [SerializeField, Tooltip("시나리오 B 도착 전 문 너머에서 나는 타는 소리")] private AudioSource fireWarnAudio;
 
         public static ElevatorHazardSystem Instance { get; private set; }
         public ElevatorHazardConfig Config => config;
         public ElevatorScenario Scenario { get; private set; } = ElevatorScenario.None;
 
         private ElevatorController ctl;
-        private float smokeT, redTimer;
+        private float smokeT, redTimer, warnShakeLeft, warnShakeTimer;
         private bool towelExtended;
 
         private ElevatorHazardConfig Cfg
@@ -78,12 +81,17 @@ namespace GameGameplay
                 Debug.Log($"[Risk] Elevator scenario = {Scenario}");
                 Record("risk_elevator_scenario", (float)Scenario);
             }
-            if (Scenario == ElevatorScenario.B && leakSmoke != null) leakSmoke.Play();   // 눈치챌 수 있는 징조
+            if (Scenario == ElevatorScenario.B)
+            {
+                if (leakSmoke != null) leakSmoke.Play();   // 눈치챌 수 있는 징조
+                if (fireWarnAudio != null && fireWarnAudio.clip != null) { fireWarnAudio.loop = true; fireWarnAudio.Play(); }   // 문 너머에서 타는 소리
+            }
         }
 
         public bool OnArrived(ElevatorController c)
         {
             if (leakSmoke != null) leakSmoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            if (fireWarnAudio != null) fireWarnAudio.Stop();
             if (!FireMode) return false;
             if (Scenario == ElevatorScenario.B) { Blast(c); return true; }
             if (Scenario == ElevatorScenario.A && c.Cabin != null) c.Cabin.SetFlicker(true);   // 미세한 이상만
@@ -100,14 +108,30 @@ namespace GameGameplay
         public void OnBoarded(ElevatorController c)
         {
             // 탑승만 하고 층을 고르지 않아도 막히지 않고 결과로 이어진다
-            if (FireMode && Scenario == ElevatorScenario.A) c.After(Cfg.idleTimeout, () => { if (c.State == ElevatorState.Boarded) StartStall(c); });
+            if (!FireMode || Scenario != ElevatorScenario.A) return;
+            float idle = Cfg.idleTimeout, warn = Cfg.warnLeadSeconds;
+            if (warn > 0.3f && idle > warn + 0.5f) c.After(idle - warn, () => { if (c.State == ElevatorState.Boarded) BeginWarning(c); });
+            c.After(idle, () => { if (c.State == ElevatorState.Boarded) StartStall(c); });
         }
 
         public void OnMoveStarted(ElevatorController c, float trip)
         {
             if (!FireMode || Scenario != ElevatorScenario.A) return;
             float popAt = Mathf.Min(Cfg.popDelay, Mathf.Max(0.6f, trip * 0.6f));   // 이동 구간의 중간쯤
+            float warn = Cfg.warnLeadSeconds;
+            if (warn > 0.3f && popAt > warn + 0.3f) c.After(c.Config.doorMoveSeconds + popAt - warn, () => { if (c.State == ElevatorState.Moving) BeginWarning(c); });
             c.After(c.Config.doorMoveSeconds + popAt, () => { if (c.State == ElevatorState.Moving) StartStall(c); });
+        }
+
+        /// <summary>'쾅' 직전 이상 징조: 모터가 신음하고 조명·층 표시가 깨지며 바닥이 잔잔히 떤다</summary>
+        private void BeginWarning(ElevatorController c)
+        {
+            ElevatorHazardConfig cfg = Cfg;
+            if (strainAudio != null && strainAudio.clip != null) strainAudio.Play();
+            if (c.MotorAudio != null) c.MotorAudio.pitch = 0.85f;
+            if (c.Cabin != null) c.Cabin.SetGlitch(true);
+            warnShakeLeft = cfg.warnLeadSeconds;
+            Debug.Log("[Risk] Elevator warning (strain)");
         }
 
         public bool OnTripEnd(ElevatorController c)
@@ -153,12 +177,17 @@ namespace GameGameplay
             c.NewGeneration();
             c.Go(ElevatorState.Stalled);
             ElevatorHazardConfig cfg = Cfg;
-            if (c.MotorAudio != null) c.MotorAudio.Stop();
-            ElevatorController.Play(popAudio);
+            warnShakeLeft = 0f;
+            if (strainAudio != null) strainAudio.Stop();
+            if (c.MotorAudio != null) { c.MotorAudio.Stop(); c.MotorAudio.pitch = 1f; }
+            ElevatorController.Play(popAudio);   // 굉음 (쾅 + 금속 비명 + 저음 충격)
             if (c.Cabin != null) c.Cabin.SetPower(false);   // 층 표시 깜빡임 → 꺼짐, 조명 꺼짐, 붉은 비상등
-            ElevatorController.PlayerShake(cfg.popShakeAmplitude, cfg.popShakeSeconds);
+            ElevatorController.PlayerShake(cfg.popShakeAmplitude * 1.6f, cfg.popShakeSeconds);   // 큰 충격
             if (ScreenFlash.Instance != null) ScreenFlash.Instance.Flash(new Color(1f, 0.8f, 0.5f), 0.7f, 0.5f);
             Debug.Log("[Risk] Elevator stalled (pop)");
+            // 여진 두 번 + 케이블 삐걱임 → 곧 정적 (아래 연기 유입까지 시간을 더 오래 느끼게)
+            c.After(0.9f, () => ElevatorController.PlayerShake(cfg.aftershockAmplitude, 0.5f));
+            c.After(1.8f, () => { ElevatorController.PlayerShake(cfg.aftershockAmplitude * 0.7f, 0.4f); if (settleAudio != null && settleAudio.clip != null) settleAudio.Play(); });
             c.After(cfg.smokeDelay, () => StartSmoke(c));
         }
 
@@ -168,7 +197,7 @@ namespace GameGameplay
             c.Go(ElevatorState.Smoke);
             smokeT = 0f; redTimer = 0f; towelExtended = false;
             if (c.Cabin != null) c.Cabin.SetSmoke(true);
-            if (smokeAudio != null && smokeAudio.clip != null) smokeAudio.Play();
+            if (smokeAudio != null && smokeAudio.clip != null) { smokeAudio.loop = true; smokeAudio.Play(); }
             c.After(Cfg.suffocationTime, () => KillBySmoke(c));
         }
 
@@ -188,16 +217,25 @@ namespace GameGameplay
 
         private void Update()
         {
-            if (GameFlow.IsEnded || GameFlow.IsPaused || ctl == null || ctl.State != ElevatorState.Smoke) return;
+            if (GameFlow.IsEnded || GameFlow.IsPaused || ctl == null) return;
             ElevatorHazardConfig cfg = Cfg;
+            if (warnShakeLeft > 0f && (ctl.State == ElevatorState.Moving || ctl.State == ElevatorState.Boarded))
+            {
+                warnShakeLeft -= Time.deltaTime;
+                warnShakeTimer -= Time.deltaTime;
+                if (warnShakeTimer <= 0f) { warnShakeTimer = 0.35f; ElevatorController.PlayerShake(cfg.warnShakeAmplitude, 0.35f); }   // 잔진동
+            }
+            if (ctl.State != ElevatorState.Smoke) return;
             smokeT += Time.deltaTime;
+            float thick = Mathf.Clamp01(smokeT / Mathf.Max(1f, cfg.suffocationTime));   // 0 → 1 (질식 직전)
             if (cabinZone != null) cabinZone.SetSmoke(Mathf.Clamp01(smokeT / Mathf.Max(1f, cfg.suffocationTime * 0.5f)));
             redTimer -= Time.deltaTime;
             if (redTimer <= 0f)
             {
-                redTimer = 2.2f;
-                if (ScreenFlash.Instance != null) ScreenFlash.Instance.Flash(new Color(0.7f, 0.05f, 0.03f), cfg.smokeRedFlashAlpha, 1.6f);
-                if (coughAudio != null && coughAudio.clip != null) coughAudio.Play();
+                redTimer = Mathf.Lerp(2.6f, cfg.coughIntervalMin, thick);   // 연기가 짙을수록 기침·붉은 화면이 잦아진다
+                if (ScreenFlash.Instance != null) ScreenFlash.Instance.Flash(new Color(0.7f, 0.05f, 0.03f), Mathf.Lerp(cfg.smokeRedFlashAlpha * 0.6f, Mathf.Min(1f, cfg.smokeRedFlashAlpha * 1.8f), thick), 1.6f);
+                if (coughAudio != null && coughAudio.clip != null) { coughAudio.pitch = Mathf.Lerp(1f, 0.88f, thick); coughAudio.Play(); }
+                if (thick > 0.35f) ElevatorController.PlayerShake(0.02f + 0.03f * thick, 0.5f);   // 기침으로 몸이 흔들린다
             }
         }
 

@@ -21,6 +21,7 @@ namespace GameGameplay
         public Side SealSide => side;
         public float SealRatio { get; private set; }
         public bool UsedTape { get; private set; }
+        public bool UsedTowel { get; private set; }
 
         public override float HoldSeconds => GameTimingConfig.Current.sealHoldSeconds;
 
@@ -57,6 +58,7 @@ namespace GameGameplay
                 ItemData towel = inv.Find(EvacKeys.ItemWetTowel);
                 inv.Remove(towel);   // 착용 중이던 수건이면 함께 해제된다
                 Apply(Mathf.Max(SealRatio, t.sealTowelRatio), false);
+                UsedTowel = true;
                 EventBus.ShowMessage("젖은 수건을 문틈에 밀어 넣었다. 완전히 막히진 않는다.");
             }
             else

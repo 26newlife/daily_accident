@@ -106,6 +106,14 @@ namespace GameGameplay
         {
             if (!IsActive || GameFlow.GameplayBlocked) return;
 
+            // 고가사다리차 출동 조건(대피공간 안 · 방화문 닫힘 · 젖은 수건 2면 + 청테이프 2면 · 창문 열림 · 119 신고)을 갖췄다면 (복도에 나갔었든 아니든) 기다리지 않고 바로 Act 4(고가사다리차 구조)로 넘어간다
+            if (!cleared && ShelterSealSystem.PlayerReadyInShelter())
+            {
+                if (!stairChecked) EvaluateStairs(playEffects: false);
+                ClearAct();
+                return;
+            }
+
             float stair = StairSmoke(actStart);
             if (stairZone != null) stairZone.SetSmoke(stair);
 

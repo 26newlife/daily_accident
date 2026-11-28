@@ -918,12 +918,21 @@ namespace GameUI.EditorTools
             TMP_Text flashLabel = flashBtn.transform.Find("Label").GetComponent<TMP_Text>();
 
             // 문자 메시지
-            TMP_Text header = GameText("MessageHeader", prt, "문자 메시지", font, 24, TextAlignmentOptions.MidlineLeft, TextDim);
+            TMP_Text header = GameText("MessageHeader", prt, "문자 메시지 · 휠로 넘기기", font, 24, TextAlignmentOptions.MidlineLeft, TextDim);
             Place(header.rectTransform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -250), new Vector2(360, 36));
 
-            var listGo = new GameObject("MessageList", typeof(RectTransform), typeof(VerticalLayoutGroup));
-            listGo.transform.SetParent(prt, false);
-            Place((RectTransform)listGo.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -292), new Vector2(360, 300));
+            // 문자가 많아도 겹치지 않게: 뷰포트(마스크) 안의 목록(내용 높이만큼 늘어남)을 마우스 휠로 위아래로 넘긴다 (PhoneUI.UpdateMessageScroll)
+            var viewGo = new GameObject("MessageViewport", typeof(RectTransform), typeof(RectMask2D));
+            viewGo.transform.SetParent(prt, false);
+            Place((RectTransform)viewGo.transform, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -292), new Vector2(360, 300));
+            ((RectTransform)viewGo.transform).pivot = new Vector2(0.5f, 1f);
+            var listGo = new GameObject("MessageList", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter));
+            listGo.transform.SetParent(viewGo.transform, false);
+            var lrt = (RectTransform)listGo.transform;
+            lrt.anchorMin = new Vector2(0f, 1f); lrt.anchorMax = new Vector2(1f, 1f); lrt.pivot = new Vector2(0.5f, 1f);
+            lrt.anchoredPosition = Vector2.zero; lrt.sizeDelta = new Vector2(0f, 0f);
+            var fitter = listGo.GetComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize; fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
             var vlg = listGo.GetComponent<VerticalLayoutGroup>();
             vlg.childControlWidth = true; vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
@@ -956,6 +965,7 @@ namespace GameUI.EditorTools
             so.FindProperty("flashlightLabel").objectReferenceValue = flashLabel;
             so.FindProperty("flashlightIndicator").objectReferenceValue = indicator;
             so.FindProperty("messageListRoot").objectReferenceValue = listGo.transform;
+            so.FindProperty("messageViewport").objectReferenceValue = viewGo.transform;
             so.FindProperty("messageRowTemplate").objectReferenceValue = template;
             so.FindProperty("emptyLabel").objectReferenceValue = empty.gameObject;
             so.FindProperty("call119Button").objectReferenceValue = callBtn.GetComponent<Button>();

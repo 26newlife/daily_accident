@@ -28,7 +28,8 @@ namespace GameGameplay
 
         private float openness;          // 0 = 닫힘, 1 = 열림
         private bool targetOpen;
-        private bool powered = true, flicker;
+        private bool powered = true, flicker, glitch;
+        private float glitchT;
         private float powerOffT = -1f;   // >=0 이면 꺼지기 전 깜빡이는 중
         private int lastFloor = 10, lastDir;
         private Vector3 leftClosed, rightClosed;
@@ -78,11 +79,15 @@ namespace GameGameplay
         {
             if (on) { powered = true; powerOffT = -1f; if (mainLight != null) { mainLight.enabled = true; mainLight.intensity = mainIntensity; } if (emergencyLight != null) emergencyLight.enabled = false; RefreshText(); return; }
             powered = false;
+            glitch = false;
             powerOffT = 0f;
             if (emergencyLight != null) emergencyLight.enabled = true;
         }
 
-        public void SetFlicker(bool on) { flicker = on; if (!on && mainLight != null && powered) mainLight.intensity = mainIntensity; }
+        public void SetFlicker(bool on) { flicker = on; if (!on) { glitch = false; if (mainLight != null && powered) { mainLight.enabled = true; mainLight.intensity = mainIntensity; } } }
+
+        /// <summary>고장 징조: 조명이 크게 깜빡이고 층 표시가 깨진다 (SetFlicker(false) 나 SetPower 로 해제)</summary>
+        public void SetGlitch(bool on) { glitch = on; flicker = on || flicker; if (!on) RefreshText(); }
 
         public void SetSmoke(bool on)
         {
@@ -115,6 +120,18 @@ namespace GameGameplay
                 if (mainLight != null) { mainLight.enabled = on; mainLight.intensity = mainIntensity * 0.6f; }
                 if (floorText != null) floorText.text = on ? $"{(lastDir > 0 ? "^" : "v")} {lastFloor}" : string.Empty;
                 if (powerOffT >= 0.8f) { powerOffT = -1f; if (mainLight != null) mainLight.enabled = false; if (floorText != null) floorText.text = string.Empty; }
+            }
+            else if (glitch && powered)
+            {
+                // 고장 징조: 조명이 불규칙하게 크게 깜빡이고 층 표시가 깨진다
+                if (mainLight != null) { mainLight.enabled = true; mainLight.intensity = mainIntensity * (Random.value < 0.35f ? 0.1f : 1f); }
+                glitchT -= Time.deltaTime;
+                if (floorText != null && glitchT <= 0f)
+                {
+                    glitchT = 0.09f;
+                    float r = Random.value;
+                    floorText.text = r < 0.3f ? string.Empty : r < 0.55f ? "-- " : r < 0.8f ? $"{(lastDir > 0 ? "^" : "v")} {Random.Range(1, 21)}" : $"{(lastDir > 0 ? "^" : "v")} {lastFloor}";
+                }
             }
             else if (flicker && powered && mainLight != null)
                 mainLight.intensity = mainIntensity * (Random.value < 0.08f ? 0.35f : 1f);   // 조명이 약간 깜빡이는 정도의 미세한 이상

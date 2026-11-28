@@ -44,6 +44,7 @@ MonoBehaviour:
   act2CorridorFireDelay: 45
   act2EndDelay: 85
   act2ClearToAct3Delay: 2
+  act2ShelterReadyEndDelay: 12
   act2Beats:
   - time: 24
     kind: 0
@@ -119,7 +120,10 @@ MonoBehaviour:
   act4HardTimeoutSeconds: 140
   stairsTotalSeconds: 35
   stairsMidFloorFadeSeconds: 0.7
-  shelterRescueWaitSeconds: 45
+  shelterRescueWaitSeconds: 25
+  shelterRescueMinSeconds: 8
+  shelterFullPrepRescueSeconds: 20
+  ladderExitAutoSeconds: 10
   fireDoorChaseSeconds: 10
   landingSmokeRisePerSecond: 0.045
   roofKeyBoxHoldSeconds: 2.5
@@ -134,10 +138,13 @@ MonoBehaviour:
   sealHoldSeconds: 1.6
   shelterUnsealedLeak: 0.7
   shelterSealedLeak: 0.05
-  shelterWindowFactor: 0.55
+  shelterWindowFactor: 0.45
+  shelterGasSourceFloor: 0.6
+  shelterUnsealedGasLeak: 0.55
+  shelterGasDrainPerSecond: 9
   rescueDelayWrong119: 25
   rescueDelayNo119: 35
-  ladderArrivalSeconds: 6
+  ladderArrivalSeconds: 15
   descentSpeedMultiplier: 0.55
   descentShakeAmplitude: 0.012
   assemblyEndingDelay: 7

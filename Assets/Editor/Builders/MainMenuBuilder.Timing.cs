@@ -65,11 +65,11 @@ namespace GameUI.EditorTools
             cso.FindProperty("cabin").objectReferenceValue = elev.cabin;
             cso.FindProperty("exteriorDoor").objectReferenceValue = Obj<GameGameplay.ElevatorInteractable>("elevator_door");
             cso.FindProperty("outsideStand").objectReferenceValue = elev.outsideStand;
-            cso.FindProperty("dingAudio").objectReferenceValue = AddAudioUnder(systemsRoot.transform, "ElevatorDing");
-            cso.FindProperty("motorAudio").objectReferenceValue = AddAudioUnder(systemsRoot.transform, "ElevatorMotor");
-            cso.FindProperty("alarmAudio").objectReferenceValue = AddAudioUnder(systemsRoot.transform, "ElevatorAlarm");
-            cso.FindProperty("buttonAudio").objectReferenceValue = AddAudioUnder(systemsRoot.transform, "ElevatorButton");
-            cso.FindProperty("denyAudio").objectReferenceValue = AddAudioUnder(systemsRoot.transform, "ElevatorDeny");
+            cso.FindProperty("dingAudio").objectReferenceValue = ElevClip(AddAudioUnder(systemsRoot.transform, "ElevatorDing"), ElevSynth + "elevator_ding.wav", false, 0.8f);
+            cso.FindProperty("motorAudio").objectReferenceValue = ElevClip(AddAudioUnder(systemsRoot.transform, "ElevatorMotor"), ElevDir + "elev_motor_loop.wav", true, 0.45f);
+            cso.FindProperty("alarmAudio").objectReferenceValue = ElevClip(AddAudioUnder(systemsRoot.transform, "ElevatorAlarm"), ElevDir + "elev_alarm.wav", false, 0.7f);
+            cso.FindProperty("buttonAudio").objectReferenceValue = ElevClip(AddAudioUnder(systemsRoot.transform, "ElevatorButton"), ElevSynth + "button_click.wav", false, 0.7f);
+            cso.FindProperty("denyAudio").objectReferenceValue = ElevClip(AddAudioUnder(systemsRoot.transform, "ElevatorDeny"), ElevDir + "elev_deny.wav", false, 0.6f);
             cso.ApplyModifiedPropertiesWithoutUndo();
 
             var hz = scenarioSystemsRoot.gameObject.AddComponent<GameGameplay.ElevatorHazardSystem>();
@@ -79,10 +79,26 @@ namespace GameUI.EditorTools
             hso.FindProperty("leakSmoke").objectReferenceValue = elev.leakSmoke;
             hso.FindProperty("blastFire").objectReferenceValue = elev.blastFire;
             hso.FindProperty("cabinZone").objectReferenceValue = elev.zone;
-            hso.FindProperty("popAudio").objectReferenceValue = AddAudioUnder(scenarioSystemsRoot, "ElevatorPop");
-            hso.FindProperty("smokeAudio").objectReferenceValue = AddAudioUnder(scenarioSystemsRoot, "ElevatorSmoke");
-            hso.FindProperty("coughAudio").objectReferenceValue = AddAudioUnder(scenarioSystemsRoot, "ElevatorCough");
+            hso.FindProperty("popAudio").objectReferenceValue = ElevClip(AddAudioUnder(scenarioSystemsRoot, "ElevatorPop"), ElevDir + "elev_jolt.wav", false, 1f);
+            hso.FindProperty("smokeAudio").objectReferenceValue = ElevClip(AddAudioUnder(scenarioSystemsRoot, "ElevatorSmoke"), ElevDir + "elev_smoke_loop.wav", true, 0.6f);
+            hso.FindProperty("coughAudio").objectReferenceValue = ElevClip(AddAudioUnder(scenarioSystemsRoot, "ElevatorCough"), ElevDir + "elev_cough.wav", false, 0.9f);
+            hso.FindProperty("strainAudio").objectReferenceValue = ElevClip(AddAudioUnder(scenarioSystemsRoot, "ElevatorStrain"), ElevDir + "elev_strain.wav", false, 0.8f);
+            hso.FindProperty("settleAudio").objectReferenceValue = ElevClip(AddAudioUnder(scenarioSystemsRoot, "ElevatorSettle"), ElevDir + "elev_settle_creak.wav", false, 0.6f);
+            hso.FindProperty("fireWarnAudio").objectReferenceValue = ElevClip(AddAudioUnder(scenarioSystemsRoot, "ElevatorFireWarn"), ElevDir + "elev_fire_warn_loop.wav", true, 0.7f);
             hso.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private const string ElevDir = "Assets/Scenarios/S03_ApartmentFire/Audio/";
+        private const string ElevSynth = "Assets/_Project/Audio/Synth/";
+
+        /// <summary>엘리베이터 소리 슬롯에 클립을 연결한다 (씬을 새로 만들 때마다 여기서 다시 연결되므로 빌더가 덮어써도 유지된다)</summary>
+        private static AudioSource ElevClip(AudioSource a, string path, bool loop, float volume)
+        {
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            a.clip = AssetDatabase.LoadAssetAtPath<AudioClip>(path);
+            if (a.clip == null) Debug.LogWarning("[Builder] 엘리베이터 소리 클립을 찾지 못했습니다: " + path);
+            a.loop = loop; a.volume = volume;
+            return a;
         }
 
         [MenuItem("Tools/GameUI/Reset Game Timing Config (7-minute defaults)")]

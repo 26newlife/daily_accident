@@ -126,7 +126,7 @@ namespace GameUI.EditorTools
             fbso.FindProperty("flame").objectReferenceValue = flame;
             fbso.FindProperty("smoke").objectReferenceValue = blastSmoke;
             fbso.FindProperty("flashLight").objectReferenceValue = flash;
-            fbso.FindProperty("blastAudio").objectReferenceValue = AddAudio("ElevatorBlastAudio", fbGo.transform.position, false, true);
+            fbso.FindProperty("blastAudio").objectReferenceValue = ElevClip(AddAudio("ElevatorBlastAudio", fbGo.transform.position, false, true), ElevSynth + "explosion.wav", false, 1f);
             fbso.ApplyModifiedPropertiesWithoutUndo();
             elev.fireball = fb;
 

@@ -10,7 +10,7 @@ namespace GameGameplay
     /// 루트 판정은 RouteResolver 가 "가능한 루트"를 안내하지만 플레이어의 선택은 막지 않는다. 루트는 행동으로 확정된다:
     ///   A  옥상:        계단탑을 걸어 올라간다(10층 위로 오르거나 stairs_up) → 14·17층 열린 방화문 닫기 → 옥상 출입문(20층 위) 열쇠함 유리 깨기 → 옥상 문 → 구조 신호 → 헬기/고가사다리차
     ///   B  경량칸막이:  베란다 짐 치우기 → 칸막이 타격(망치/발차기) → 1003호 할머니 구출 → 1003호 현관 → 계단
-    ///   C  대피공간:    방화문 닫기 → 문틈 4면 밀봉 → 창문 환기 → 119 신고 → 구조 대기 → 고가사다리차
+    ///   C  대피공간:    방화문 닫기 → 문틈 젖은 수건 2면 + 청테이프 2면 → 창문 열기 → 119 신고 → 고가사다리차 출동·구조 (복도에 나갔었어도 같다)
     ///   D  1층 하강:    계단탑을 걸어 내려간다(10층 아래로 내려가거나 stairs_down) → 낮은 자세로 벽을 짚고 9~7 / 6~4 / 3~1층 → 1층 출구 → 건물 밖 집결지
     ///   계단탑 좌표는 EvacTower (HouseStairwellBuilder 와 같은 값).
     /// 월드 오브젝트(밀봉 지점, 칸막이, 방화문 등)는 Act 와 무관하게 항상 동작하고, Act 4 는 상태를 읽어 목표·엔딩을 진행한다.
@@ -219,12 +219,15 @@ namespace GameGameplay
             if (Score != null) Score.Increment("fire_doors_closed_act4");
         }
 
-        /// <summary>구조 도착 지연(초): 119 신고 결과에 따라 (정확 0 / 오답 +rescueDelayWrong119 / 미신고 +rescueDelayNo119)</summary>
-        private float RescueDelay()
+        /// <summary>
+        /// 대피공간 고가사다리차 도착 시각(게임 시간). 출동 조건(문·수건 2면·테이프 2면·창문·119)을 갖춘 시각(cFullPrepAt)부터
+        /// 접근 연출(ladderArrivalSeconds)까지 합쳐 shelterFullPrepRescueSeconds 안에 구조가 끝나도록 한다. 119 에 위치를 잘못 말했으면 rescueDelayWrong119 만큼 늦는다.
+        /// </summary>
+        private float RescueEta()
         {
             float res = Score != null ? Score.GetRecord(EvacKeys.RecCall119, 0f) : 0f;
-            if (res >= 2f) return 0f;
-            return res >= 1f ? T.rescueDelayWrong119 : T.rescueDelayNo119;
+            float wrong = res >= 2f ? 0f : T.rescueDelayWrong119;
+            return cFullPrepAt + Mathf.Max(0f, T.shelterFullPrepRescueSeconds - T.ladderArrivalSeconds) + wrong;
         }
 
         // ═════════════════════ 공통 연출 ═════════════════════

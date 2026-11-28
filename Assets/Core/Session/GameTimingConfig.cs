@@ -68,6 +68,7 @@ namespace GameCore
         [Min(0f), Tooltip("복도에 불길이 번지는 시각")] public float act2CorridorFireDelay = 45f;
         [Min(1f), Tooltip("시간 초과로 Act 2 종료 (약 90초)")] public float act2EndDelay = 85f;
         [Min(0f), Tooltip("클리어 후 Act 3 로 넘어가기까지 (실시간 초)")] public float act2ClearToAct3Delay = 2f;
+        [Min(0f), Tooltip("고가사다리차 출동 조건(대피공간 안에서 방화문 닫기 + 젖은 수건 2면·청테이프 2면 + 창문 열기 + 119 신고)을 Act 2 중에 갖추면 그때부터 이 시간 뒤 Act 2 를 끝낸다 (원래 종료 시각보다 늦어지지 않음)")] public float act2ShelterReadyEndDelay = 12f;
         [Tooltip("Act 2 환경 연출 (폭발 후 초)")] public TimedBeat[] act2Beats =
         {
             new TimedBeat { time = 24f, kind = BeatKind.Scent, text = "천장에서 갈라지는 소리가 난다.", seconds = 4f },
@@ -146,7 +147,10 @@ namespace GameCore
         [Min(1f), Tooltip("Act 4 시작 후 이 시간 안에 어떤 루트로도 출발하지 못하면 연기에 갇힌다(ExitTimeout)")] public float act4HardTimeoutSeconds = 140f;
         [Min(1f), Tooltip("계단 이동 전체 소요 — 층수는 압축 연출 (루트 D 의 벽 짚고 걷는 3구간 합계)")] public float stairsTotalSeconds = 35f;
         [Min(0.1f), Tooltip("중간층 통과 시 짧은 페이드/이동 연출 길이")] public float stairsMidFloorFadeSeconds = 0.7f;
-        [Min(1f), Tooltip("대피공간 농성 루트 구조 대기 시간 (약 40~50초)")] public float shelterRescueWaitSeconds = 45f;
+        [Min(1f), Tooltip("대피공간 농성 루트 구조 대기 시간 — 119 신고(또는 경로 확정) 후 구조대 도착까지 (약 20~30초)")] public float shelterRescueWaitSeconds = 25f;
+        [Min(5f), Tooltip("고가사다리차 출동 조건(방화문 닫기 + 문틈 젖은 수건 2면·청테이프 2면 + 대피공간 창문 열기 + 119 신고)을 갖춘 순간부터 구조(사다리차 연결)까지 걸리는 시간(초)")] public float shelterFullPrepRescueSeconds = 20f;
+        [Min(0f), Tooltip("사다리가 창문에 닿은 뒤 플레이어가 [E] 로 탈출하지 않아도 자동으로 구조되기까지(초)")] public float ladderExitAutoSeconds = 10f;
+        [Min(0f), Tooltip("119 에 일찍 신고해 둔 경우에도, 경로를 확정(대피공간 문 닫기)한 뒤 최소 이만큼은 지나야 사다리차가 도착한다")] public float shelterRescueMinSeconds = 8f;
 
         [Header("Act 4 — 루트 A (옥상)")]
         [Min(0f), Tooltip("14·17층 방화문이 열려 있을 때 연기가 따라오기 시작하기까지(초)")] public float fireDoorChaseSeconds = 10f;
@@ -167,10 +171,13 @@ namespace GameCore
         [Min(0.1f), Tooltip("문틈 한 면을 막는 길게 누르기(초)")] public float sealHoldSeconds = 1.6f;
         [Range(0f, 1f), Tooltip("밀봉 0% 일 때 닫힌 대피공간으로 새어드는 연기 비율")] public float shelterUnsealedLeak = 0.7f;
         [Range(0f, 1f), Tooltip("밀봉 100% 일 때 새어드는 연기 비율")] public float shelterSealedLeak = 0.05f;
-        [Range(0f, 1f), Tooltip("대피공간 창문을 열면 체감 연기가 이 비율로 줄어든다(신선한 공기)")] public float shelterWindowFactor = 0.55f;
+        [Range(0f, 1f), Tooltip("대피공간 창문을 열면 체감 연기가 이 비율로 줄어든다(신선한 공기)")] public float shelterWindowFactor = 0.45f;
+        [Range(0f, 1f), Tooltip("화재 중 대피공간으로 밀려드는 유독가스 원천 농도 최소값 (집 안 불을 껐어도 아래층 화재 가스가 올라온다)")] public float shelterGasSourceFloor = 0.6f;
+        [Range(0f, 1f), Tooltip("방화문을 닫았지만 문틈을 하나도 막지 않았을 때 새어드는 가스 비율 (방화문이 열려 있으면 1). 막은 면 수(젖은 수건·청테이프)에 비례해 줄고 4면 모두 막으면 0")] public float shelterUnsealedGasLeak = 0.55f;
+        [Min(0f), Tooltip("대피공간 가스 농도 1.0 에서 호흡기 체력이 추가로 닳는 양(초당). 연기 피해와 별도")] public float shelterGasDrainPerSecond = 9f;
         [Min(0f), Tooltip("119 에 위치를 잘못 말했을 때 구조 도착 지연(초)")] public float rescueDelayWrong119 = 25f;
         [Min(0f), Tooltip("119 에 신고하지 않았을 때 구조 도착 지연(초)")] public float rescueDelayNo119 = 35f;
-        [Min(0f), Tooltip("고가사다리차가 창문 앞에 도착하는 연출 길이(초)")] public float ladderArrivalSeconds = 6f;
+        [Min(0f), Tooltip("고가사다리차 도착 연출 길이(초): 단지 진입·정차(36%) + 지지대·기립·선회·신장(64%). 출동부터 구조까지 shelterFullPrepRescueSeconds 에 이 시간이 포함된다")] public float ladderArrivalSeconds = 15f;
 
         [Header("Act 4 — 루트 D (계단 하강)")]
         [Range(0.2f, 1f), Tooltip("벽을 짚고 내려가는 구간의 이동 속도 배율")] public float descentSpeedMultiplier = 0.55f;

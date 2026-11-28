@@ -3,6 +3,7 @@ using GameCore;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace GameGameplay
@@ -37,6 +38,8 @@ namespace GameGameplay
         [SerializeField] private RectTransform messageListRoot;
         [SerializeField, Tooltip("복제용 템플릿 (비활성 상태로 둔다)")] private TMP_Text messageRowTemplate;
         [SerializeField] private GameObject emptyLabel;
+        [SerializeField, Tooltip("문자 목록 보는 창(뷰포트). 지정하면 마우스 휠로 위아래로 넘겨 지난 문자를 볼 수 있다")] private RectTransform messageViewport;
+        [SerializeField, Min(1f), Tooltip("휠 한 칸당 이동량(px)")] private float wheelStep = 70f;
         [SerializeField, Tooltip("{0} = 보낸 사람, {1} = 내용")] private string messageFormat = "<b>{0}</b>\n{1}";
 
         [Header("119")]
@@ -91,6 +94,27 @@ namespace GameGameplay
             if (panel != null) panel.alpha = shown;
             if (panelRect != null) panelRect.localScale = Vector3.one * Mathf.Lerp(0.92f, 1f, shown);
             if (clockText != null && clock != null) clockText.text = clock.FormattedTime;
+            if (isOpen) UpdateMessageScroll();
+        }
+
+        /// <summary>폰이 열려 있을 때 마우스 휠로 문자 목록을 위아래로 넘긴다 (최신 문자가 위, 휠을 내리면 지난 문자)</summary>
+        private void UpdateMessageScroll()
+        {
+            if (messageListRoot == null || messageViewport == null) return;
+            Mouse m = Mouse.current;
+            if (m == null) return;
+            float dy = m.scroll.ReadValue().y;
+            if (Mathf.Abs(dy) < 0.01f) return;
+            ScrollMessages(-Mathf.Sign(dy) * wheelStep);
+        }
+
+        private void ScrollMessages(float deltaPixels)
+        {
+            LayoutRebuilder.ForceRebuildLayoutImmediate(messageListRoot);
+            float max = Mathf.Max(0f, messageListRoot.rect.height - messageViewport.rect.height);
+            Vector2 p = messageListRoot.anchoredPosition;
+            p.y = Mathf.Clamp(p.y + deltaPixels, 0f, max);
+            messageListRoot.anchoredPosition = p;
         }
 
         private void OnPhonePressed()
@@ -137,6 +161,7 @@ namespace GameGameplay
             row.gameObject.SetActive(true);
             row.text = string.Format(messageFormat, sender, body);
             row.transform.SetAsFirstSibling(); // 최신 메시지가 위
+            if (messageViewport != null) messageListRoot.anchoredPosition = new Vector2(messageListRoot.anchoredPosition.x, 0f);   // 새 문자는 맨 위에서 보이게
             messageRows.Add(row.gameObject);
             RefreshEmpty();
         }

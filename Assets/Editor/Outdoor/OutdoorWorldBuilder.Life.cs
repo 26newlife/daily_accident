@@ -192,7 +192,7 @@ namespace GameUI.EditorTools.Outdoor
                        new[] { new GradientAlphaKey(0.8f, 0f), new GradientAlphaKey(0.55f, 0.6f), new GradientAlphaKey(0f, 1f) });
             sc.color = sg;
             var sv = smoke.velocityOverLifetime; sv.enabled = true; sv.space = ParticleSystemSimulationSpace.World;
-            sv.x = new ParticleSystem.MinMaxCurve(0.2f, 1.2f); sv.y = 0f; sv.z = new ParticleSystem.MinMaxCurve(0f, 0f);   // 바람에 살짝 옆으로
+            sv.x = new ParticleSystem.MinMaxCurve(0.2f, 1.2f); sv.y = new ParticleSystem.MinMaxCurve(0f, 0f); sv.z = new ParticleSystem.MinMaxCurve(0f, 0f);   // 바람에 살짝 옆으로
 
             ParticleSystem sparks = MakePs(rootGo.transform, "Sparks", Vector3.zero, puffAdd, 120);
             var pm = sparks.main; pm.startLifetime = 0.7f; pm.startSpeed = new ParticleSystem.MinMaxCurve(4f, 8f); pm.gravityModifier = 0.6f;

@@ -113,7 +113,7 @@ namespace GameGameplay
         // ───────── 상태 ─────────
         private float explosionAt;
         private bool exploded, firesStarted, allOut, wetTowelOn, handleChecked, handleHot, cleared;
-        private bool pinRecorded;
+        private bool pinRecorded, shelterShortcut;
 
         private GameClock Clock => GameClock.Instance;
         private ObjectiveSystem Objectives => ObjectiveSystem.Instance;
@@ -229,6 +229,22 @@ namespace GameGameplay
                 default: EventBus.ShowMessage(beat.text); break;
             }
             EventBus.RaiseEmergencyVehicle(beat.dispatch);   // 사이렌 대사에 맞춰 창밖 도로로 실제 차량이 지나간다
+        }
+
+        /// <summary>
+        /// 고가사다리차 출동 조건(대피공간 안에서 방화문 닫기 + 젖은 수건 2면·청테이프 2면 + 창문 열기 + 119 신고)을 갖췄으면
+        /// Act 2 의 남은 시간을 act2ShelterReadyEndDelay 로 줄인다 (원래 종료 시각보다 늦어지지는 않는다).
+        /// </summary>
+        private void Update()
+        {
+            if (!IsActive || !exploded || cleared || shelterShortcut || GameFlow.GameplayBlocked) return;
+            if (!ShelterSealSystem.PlayerReadyInShelter()) return;
+            shelterShortcut = true;
+            float endAt = Mathf.Min(explosionAt + T.act2EndDelay, Now + T.act2ShelterReadyEndDelay);
+            TimingLog.Mark("Act2 shelter ready → shortened");
+            Debug.Log($"[Act2] shelter ready (door+seal+window) → Act 2 ends at {endAt:0.0} (was {explosionAt + T.act2EndDelay:0.0})");
+            if (Clock != null) Clock.ScheduleAt(endAt, OnTimeout, "act2 shelter shortcut");
+            else OnTimeout();
         }
 
         private void OnTimeout()
